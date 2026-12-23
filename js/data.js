@@ -20,6 +20,15 @@ window.PORTFOLIO = {
       en: 'Looking for a software development apprenticeship',
     },
 
+    // Affiché sous le badge « Recherche une alternance ». Chaque ligne vide est masquée.
+    alternance: {
+      debut: { fr: '', en: '' }, // ex. { fr: 'Septembre 2027', en: 'September 2027' }
+      duree: { fr: '', en: '' }, // ex. { fr: '2 ans', en: '2 years' }
+      rythme: { fr: '', en: '' }, // ex. { fr: '3 sem. entreprise / 1 sem. école', en: '3 weeks work / 1 week school' }
+      lieu: { fr: '', en: '' }, // ex. { fr: 'Lyon, mobile en France', en: 'Lyon, open to relocating' }
+      poste: { fr: '', en: '' }, // ex. { fr: 'Back-end ou full-stack', en: 'Back-end or full-stack' }
+    },
+
     // Phrases tapées dans le terminal de l'accueil, après « > ».
     phrases: {
       fr: ['développeur logiciel.', 'je construis des SaaS.', 'je code des agents autonomes.', 'futur ingénieur logiciel.'],
@@ -61,7 +70,7 @@ window.PORTFOLIO = {
     // },
   ],
 
-  // Icônes : nom « slug » du site simpleicons.org (laisser vide s'il n'y en a pas).
+  // Icônes : nom d'un fichier de assets/icones/, sans « .svg » (laisser vide s'il n'y en a pas).
   competences: [
     {
       groupe: { fr: 'Langages', en: 'Languages' },
@@ -70,6 +79,7 @@ window.PORTFOLIO = {
         { nom: 'JavaScript', icone: 'javascript' },
         { nom: 'Java', icone: 'openjdk' },
         { nom: 'Python', icone: 'python' },
+        { nom: 'SQL', icone: '' },
       ],
     },
     {
@@ -86,8 +96,8 @@ window.PORTFOLIO = {
       groupe: { fr: 'Back-end', en: 'Back-end' },
       outils: [
         { nom: 'Node.js', icone: 'nodedotjs' },
-        { nom: 'Stripe', icone: 'stripe' },
-        { nom: 'API Claude', icone: 'claude' },
+        { nom: { fr: 'API REST', en: 'REST APIs' }, icone: '' },
+        { nom: { fr: 'Authentification et OAuth 2.0', en: 'Authentication and OAuth 2.0' }, icone: '' },
       ],
     },
     {
@@ -96,6 +106,13 @@ window.PORTFOLIO = {
         { nom: 'PostgreSQL', icone: 'postgresql' },
         { nom: 'Drizzle ORM', icone: 'drizzle' },
         { nom: 'Supabase', icone: 'supabase' },
+      ],
+    },
+    {
+      groupe: { fr: 'Tests et qualité', en: 'Testing and quality' },
+      outils: [
+        { nom: { fr: 'Tests automatisés', en: 'Automated tests' }, icone: '' },
+        { nom: 'ESLint', icone: 'eslint' },
       ],
     },
     {
@@ -167,6 +184,35 @@ window.PORTFOLIO = {
           { titre: { fr: 'Portail', en: 'Portal' }, texte: { fr: 'Le client consulte le devis et répond en un clic.', en: 'The client views the quote and replies in one click.' } },
           { titre: { fr: 'Alerte', en: 'Alert' }, texte: { fr: 'L’artisan reçoit une notification push dès la réponse.', en: 'The tradesperson gets a push notification as soon as the client replies.' } },
         ],
+        // Schéma simplifié : les cinq tables au cœur du produit, avec leurs champs principaux.
+        // champs : [nom, type, clé], clé = 'PK', '→ table' pour une clé étrangère, ou ''.
+        base: {
+          intro: {
+            fr: 'Le cœur du modèle tient en cinq tables, sur les 17 de la base : un artisan a des clients et des devis, chaque devis a ses relances, et tout ce qui arrive est journalisé.',
+            en: 'The core of the model fits in five tables, out of 17 in the database: a tradesperson has clients and quotes, each quote has its follow-ups, and everything that happens is logged.',
+          },
+          tables: [
+            { nom: 'pro', role: { fr: 'l’artisan', en: 'the tradesperson' }, champs: [['id', 'uuid', 'PK'], ['email', 'text', ''], ['nom_entreprise', 'text', ''], ['delais_jours', 'integer[]', '']] },
+            { nom: 'client', role: { fr: 'son client', en: 'their client' }, champs: [['id', 'uuid', 'PK'], ['pro_id', 'uuid', '→ pro'], ['nom', 'text', ''], ['email', 'text', '']] },
+            { nom: 'devis', role: { fr: 'le devis suivi', en: 'the tracked quote' }, champs: [['id', 'uuid', 'PK'], ['pro_id', 'uuid', '→ pro'], ['client_id', 'uuid', '→ client'], ['montant_ttc_cents', 'integer', ''], ['statut', 'text', '']] },
+            { nom: 'relance', role: { fr: 'un message planifié', en: 'a scheduled message' }, champs: [['id', 'uuid', 'PK'], ['devis_id', 'uuid', '→ devis'], ['rang', 'smallint', ''], ['date_prevue', 'timestamptz', ''], ['statut', 'text', '']] },
+            { nom: 'evenement', role: { fr: 'le journal', en: 'the log' }, champs: [['id', 'uuid', 'PK'], ['devis_id', 'uuid', '→ devis'], ['pro_id', 'uuid', '→ pro'], ['type', 'text', '']] },
+          ],
+          regles: {
+            fr: [
+              '**Doublons impossibles** : une contrainte d’unicité sur le devis, le rang et le genre empêche de planifier deux fois la même relance',
+              '**Montants en centimes entiers** : aucun arrondi à virgule flottante sur de l’argent',
+              '**Suppression en cascade** : effacer un compte efface aussi ses clients, ses devis et ses relances',
+              '**Index sur (statut, date prévue)** : trouver les relances à envoyer ne demande pas de parcourir toute la table',
+            ],
+            en: [
+              '**No duplicates**: a unique constraint on quote, rank and kind prevents the same follow-up from being scheduled twice',
+              '**Amounts stored as integer cents**: no floating-point rounding on money',
+              '**Cascading deletes**: removing an account also removes its clients, quotes and follow-ups',
+              '**Index on (status, due date)**: finding the follow-ups to send does not require scanning the whole table',
+            ],
+          },
+        },
         choix: [
           {
             titre: { fr: 'Le schéma comme source de vérité', en: 'The schema as the source of truth' },
@@ -201,8 +247,8 @@ window.PORTFOLIO = {
           {
             titre: { fr: 'Ne jamais envoyer deux fois la même relance', en: 'Never sending the same follow-up twice' },
             probleme: {
-              fr: 'Deux cycles du moteur peuvent tourner en même temps, par exemple pendant un déploiement.',
-              en: 'Two engine runs can overlap, for example during a deployment.',
+              fr: 'Le moteur est lancé chaque minute : un cycle peut démarrer alors que le précédent n’a pas fini. Sans précaution, les deux liraient la même relance et l’enverraient chacun.',
+              en: 'The engine starts every minute, so a run can begin before the previous one has finished. Without care, both would read the same follow-up and each would send it.',
             },
             solution: {
               fr: 'Un verrou PostgreSQL FOR UPDATE SKIP LOCKED : chaque relance n’est prise que par un seul cycle. Un test lance deux cycles en parallèle pour le prouver.',
@@ -233,9 +279,9 @@ window.PORTFOLIO = {
           },
         ],
         chiffres: [
-          { valeur: '34', label: { fr: 'fichiers de tests automatisés', en: 'automated test files' } },
-          { valeur: '1 min', label: { fr: 'de précision sur l’envoi', en: 'sending precision' } },
-          { valeur: '1', label: { fr: 'commande pour tout lancer', en: 'command to run everything' } },
+          { valeur: '496', label: { fr: 'tests automatisés', en: 'automated tests' } },
+          { valeur: '17', label: { fr: 'tables PostgreSQL', en: 'PostgreSQL tables' } },
+          { valeur: '34', label: { fr: 'migrations versionnées', en: 'versioned migrations' } },
         ],
         suite: {
           fr: [
@@ -323,8 +369,8 @@ window.PORTFOLIO = {
           {
             titre: { fr: 'Tout en local, sans API payante', en: 'Fully local, no paid API' },
             texte: {
-              fr: 'Le modèle de langage (Llama 3.1 8B via Ollama) tourne sur le PC du joueur : aucun coût par message, aucune donnée envoyée ailleurs.',
-              en: 'The language model (Llama 3.1 8B via Ollama) runs on the player’s PC: no cost per message, no data sent anywhere else.',
+              fr: 'Le modèle de langage (Llama 3.1 8B via Ollama) tourne sur le PC du joueur : aucun coût par message, et les conversations restent sur sa machine.',
+              en: 'The language model (Llama 3.1 8B via Ollama) runs on the player’s PC: no cost per message, and conversations stay on their machine.',
             },
           },
           {
@@ -350,12 +396,12 @@ window.PORTFOLIO = {
           {
             titre: { fr: 'Ne pas s’enfermer dans sa construction', en: 'Not walling itself in' },
             probleme: {
-              fr: 'En fermant les murs d’une pièce, le bot pouvait se retrouver piégé à l’intérieur, ou multiplier les allers-retours.',
-              en: 'While closing a room’s walls, the bot could end up trapped inside, or keep going back and forth.',
+              fr: 'En fermant un plancher ou les murs d’une pièce, le bot pouvait se retrouver piégé à l’intérieur.',
+              en: 'While closing a floor or a room’s walls, the bot could end up trapped inside.',
             },
             solution: {
-              fr: 'Il casse un bloc pour sortir puis le repose, et l’ordre des tâches est revu pour limiter les déplacements inutiles.',
-              en: 'It breaks a block to get out and puts it back, and the task order was reworked to cut needless trips.',
+              fr: 'Il pose les planchers par-dessus, jamais par-dessous. S’il se retrouve quand même enfermé, il casse le passage le plus court vers l’extérieur, puis le repose.',
+              en: 'It lays floors from above, never from below. If it still gets trapped, it breaks the shortest way out, then puts it back.',
             },
           },
           {
@@ -372,7 +418,7 @@ window.PORTFOLIO = {
         ],
         chiffres: [
           { valeur: '175/175', label: { fr: 'blocs corrects en test réel', en: 'blocks correct in a real test' } },
-          { valeur: '125', label: { fr: 'tests automatisés', en: 'automated tests' } },
+          { valeur: '142', label: { fr: 'tests automatisés', en: 'automated tests' } },
           { valeur: '4', label: { fr: 'formats de plans lus', en: 'blueprint formats parsed' } },
         ],
         suite: {

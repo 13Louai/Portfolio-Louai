@@ -11,7 +11,7 @@
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const ICONES_CDN = 'https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/';
+  const ICONES = 'assets/icones/';
 
   // --- Textes de l'interface -----------------------------------------------------------------------
 
@@ -26,6 +26,7 @@
       themeClair: 'Passer en thème clair',
       salut: 'Salut, je m’appelle',
       statut: 'terminal_status : actif',
+      alternance: { poste: 'Poste', debut: 'Début', duree: 'Durée', rythme: 'Rythme', lieu: 'Lieu' },
       voirProjets: 'Voir mes projets',
       voirCv: 'Voir mon CV',
       apropos: ['Qui je suis', 'À propos', ''],
@@ -61,6 +62,7 @@
         probleme: 'Le problème',
         solution: 'La solution',
         architecture: 'Architecture',
+        base: 'La base de données',
         choix: 'Choix techniques',
         defis: 'Défis relevés',
         chiffres: 'En chiffres',
@@ -95,6 +97,7 @@
       themeClair: 'Switch to light theme',
       salut: 'Hi, my name is',
       statut: 'terminal_status: active',
+      alternance: { poste: 'Role', debut: 'Start', duree: 'Length', rythme: 'Schedule', lieu: 'Location' },
       voirProjets: 'View my projects',
       voirCv: 'View my resume',
       apropos: ['Who I am', 'About me', ''],
@@ -130,6 +133,7 @@
         probleme: 'The problem',
         solution: 'The solution',
         architecture: 'Architecture',
+        base: 'The database',
         choix: 'Technical choices',
         defis: 'Challenges solved',
         chiffres: 'By the numbers',
@@ -200,6 +204,11 @@
   const plus_tard = (fn, ms) => timers.push(setTimeout(fn, ms));
   let observateurs = [];
 
+  const puce = (nom, icone) =>
+    `<li class="chip">${
+      icone ? `<img src="${ICONES}${encodeURIComponent(icone)}.svg" alt="" width="16" height="16" loading="lazy">` : ''
+    }${esc(nom)}</li>`;
+
   // --- Sections -------------------------------------------------------------------------------------------
 
   const tete = ([kicker, titre, sous], id) => `<header class="sec-head reveal">
@@ -210,6 +219,9 @@
 
   function sectionAccueil() {
     const u = ui();
+    const infos = Object.keys(u.alternance)
+      .map((cle) => [u.alternance[cle], t((P.alternance || {})[cle])])
+      .filter(([, v]) => v);
     return `<section class="hero" id="accueil" aria-labelledby="nom">
       <div class="wrap">
         <div class="window box reveal">
@@ -226,6 +238,7 @@
               <p class="term-line">&gt; <span id="typed">${esc(t(P.phrases)[0])}</span><span class="caret" aria-hidden="true"></span></p>
             </div>
             ${P.recherche ? `<p class="seeking"><i aria-hidden="true"></i>${esc(t(P.recherche))}</p>` : ''}
+            ${infos.length ? `<dl class="alternance">${infos.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
             <p class="lead">${enrichi(t(P.accroche))}</p>
             <div class="actions">
               <a class="btn" href="#projets">${esc(u.voirProjets)}</a>
@@ -287,10 +300,6 @@
   }
 
   function sectionCompetences() {
-    const icone = (o) =>
-      o.icone
-        ? `<img src="${ICONES_CDN}${encodeURIComponent(o.icone)}.svg" alt="" width="16" height="16" loading="lazy">`
-        : `<span class="chip-letter" aria-hidden="true">${esc(o.nom[0])}</span>`;
     return `<section class="sec" id="competences" aria-labelledby="competences-t">
       <div class="wrap">
         ${tete(ui().competences, 'competences')}
@@ -298,7 +307,7 @@
           .map(
             (g) => `<div class="skill-row reveal">
               <h3 class="tag tag-dark">${esc(t(g.groupe))}</h3>
-              <ul class="chips">${g.outils.map((o) => `<li class="chip">${icone(o)}${esc(o.nom)}</li>`).join('')}</ul>
+              <ul class="chips">${g.outils.map((o) => puce(t(o.nom), o.icone)).join('')}</ul>
             </div>`
           )
           .join('')}</div>
@@ -421,15 +430,27 @@
 
   // --- Page d'un projet --------------------------------------------------------------------------------
 
-  const ICONE_OUTIL = Object.fromEntries(D.competences.flatMap((g) => g.outils.map((o) => [o.nom, o.icone])));
-  const puce = (nom) => {
-    const icone = ICONE_OUTIL[nom];
-    return `<li class="chip">${
-      icone
-        ? `<img src="${ICONES_CDN}${encodeURIComponent(icone)}.svg" alt="" width="16" height="16" loading="lazy">`
-        : `<span class="chip-letter" aria-hidden="true">${esc(nom[0])}</span>`
-    }${esc(nom)}</li>`;
-  };
+  // Les outils d'un projet reprennent l'icône déclarée dans les compétences, quand il y en a une.
+  const ICONE_OUTIL = Object.fromEntries(
+    D.competences.flatMap((g) => g.outils.filter((o) => typeof o.nom === 'string').map((o) => [o.nom, o.icone]))
+  );
+
+  function schemaBase(b) {
+    const cle = (k) => (k ? `<span class="db-cle${k === 'PK' ? ' is-pk' : ''}">${esc(k)}</span>` : '');
+    const tables = b.tables
+      .map(
+        (x) => `<li class="db-table box-sm">
+          <h3><code>${esc(x.nom)}</code><span>${esc(t(x.role))}</span></h3>
+          <ul>${x.champs
+            .map(([nom, type, k]) => `<li><code>${esc(nom)}</code><span class="db-type">${esc(type)}</span>${cle(k)}</li>`)
+            .join('')}</ul>
+        </li>`
+      )
+      .join('');
+    return `<p class="cs-lead">${enrichi(t(b.intro))}</p>
+      <ul class="db">${tables}</ul>
+      <ul class="points">${t(b.regles).map((x) => `<li>${enrichi(x)}</li>`).join('')}</ul>`;
+  }
 
   function pageProjet(p) {
     const u = ui();
@@ -493,6 +514,7 @@
             .map((s, k) => `<li class="box-sm"><span class="flow-n">${String(k + 1).padStart(2, '0')}</span><h3>${esc(t(s.titre))}</h3><p>${enrichi(t(s.texte))}</p></li>`)
             .join('')}</ol>`
       )}
+      ${partie(c.base, e.base && schemaBase(e.base))}
       ${partie(
         c.choix,
         (e.choix || []).length &&
@@ -520,7 +542,7 @@
         (e.chiffres || []).length &&
           `<ul class="facts cs-facts">${e.chiffres.map((x) => `<li class="box-sm"><b>${esc(x.valeur)}</b><span>${esc(t(x.label))}</span></li>`).join('')}</ul>`
       )}
-      ${partie(c.stack, `<ul class="chips">${p.stack.map(puce).join('')}</ul>`)}
+      ${partie(c.stack, `<ul class="chips">${p.stack.map((s) => puce(s, ICONE_OUTIL[s])).join('')}</ul>`)}
       ${partie(c.apprentissages, liste(e.apprentissages).length && `<ul class="points">${liste(e.apprentissages).map((x) => `<li>${enrichi(x)}</li>`).join('')}</ul>`)}
       ${partie(c.suite, liste(e.suite).length && `<ul class="points">${liste(e.suite).map((x) => `<li>${enrichi(x)}</li>`).join('')}</ul>`)}
 
